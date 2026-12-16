@@ -1,0 +1,6 @@
+# Source book: copyrighted, do not commit
+*.pdf
+__pycache__/
+.DS_Store
+.idea
+*.iml

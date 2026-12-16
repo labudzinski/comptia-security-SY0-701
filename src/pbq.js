@@ -3,6 +3,9 @@
  *   match: array (per target) of tile text or null
  *   order: array of item indexes in the candidate's order
  *   table: object {"row-col": value}
+ *   pick:  object {sel: ["group-item", ...], st: {group: status}}
+ * Any type may carry `tabs: [{name, text}]` – evidence (logs, reports, exports) shown in a
+ * tabbed viewer above the task, like the simulation panes of the real exam.
  */
 window.PBQ = (() => {
   const { h } = window.U;
@@ -12,6 +15,10 @@ window.PBQ = (() => {
     if (pbq.type === "match") return ans.every((v) => v);
     if (pbq.type === "order") return true;
     if (pbq.type === "table") return editableCells(pbq).every(([r, c]) => ans[`${r}-${c}`]);
+    if (pbq.type === "pick") {
+      const statusDone = pbq.groups.every((g, gi) => !g.status || (ans.st && ans.st[gi]));
+      return statusDone && (ans.sel || []).length > 0;
+    }
     return false;
   }
 
@@ -30,8 +37,72 @@ window.PBQ = (() => {
     if (pbq.type === "order") {
       return ans.filter((itemIdx, pos) => itemIdx === pos).length / pbq.items.length;
     }
+    if (pbq.type === "pick") return gradePick(pbq, ans);
     const cells = editableCells(pbq);
     return cells.filter(([r, c]) => ans[`${r}-${c}`] === pbq.rows[r][c].ans).length / cells.length;
+  }
+
+  /** Pick credit: (malicious items ticked − legitimate items ticked) / malicious items, floored
+   * at 0, so removing legitimate processes/files costs credit and ticking everything earns
+   * nothing. Host verdicts, when present, count for one third. */
+  function gradePick(pbq, ans) {
+    const bad = new Set();
+    pbq.groups.forEach((g, gi) => g.items.forEach((it, ii) => { if (it.bad) bad.add(`${gi}-${ii}`); }));
+    const sel = ans.sel || [];
+    const hits = sel.filter((k) => bad.has(k)).length;
+    const pickScore = bad.size ? Math.max(0, (hits - (sel.length - hits)) / bad.size) : 1;
+    const withStatus = pbq.groups.map((g, gi) => [g, gi]).filter(([g]) => g.status);
+    if (!withStatus.length) return pickScore;
+    const st = ans.st || {};
+    const statusScore = withStatus.filter(([g, gi]) => st[gi] === g.status.ans).length / withStatus.length;
+    return (2 * pickScore + statusScore) / 3;
+  }
+
+  // ---------------------------------------------------------------- evidence tabs
+  const activeTab = new WeakMap(); // survives re-renders after every answer change
+
+  function evidence(pbq) {
+    if (!pbq.tabs || !pbq.tabs.length) return null;
+    const cur = Math.min(activeTab.get(pbq) || 0, pbq.tabs.length - 1);
+    const panel = h("pre", { class: "ev-body", tabindex: "0", role: "tabpanel" }, pbq.tabs[cur].text);
+    const buttons = pbq.tabs.map((t, i) => h("button", {
+      type: "button", role: "tab", class: `ev-tab${i === cur ? " on" : ""}`, "aria-selected": String(i === cur),
+      onClick: () => {
+        activeTab.set(pbq, i);
+        buttons.forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", String(j === i)); });
+        panel.textContent = pbq.tabs[i].text;
+      },
+    }, t.name));
+    return h("div", { class: "evidence" }, h("div", { class: "ev-tabs", role: "tablist" }, buttons), panel);
+  }
+
+  // ---------------------------------------------------------------- pick
+  function renderPick(pbq, ans, onChange, readOnly, showKey) {
+    const cur = { sel: (ans && ans.sel) || [], st: (ans && ans.st) || {} };
+    const toggle = (key) => onChange({ ...cur, sel: cur.sel.includes(key) ? cur.sel.filter((k) => k !== key) : [...cur.sel, key] });
+    const grid = h("div", { class: "pick" }, pbq.groups.map((g, gi) => h("fieldset", { class: "pick-group" },
+      h("legend", null, g.name),
+      g.note ? h("div", { class: "muted pick-note" }, g.note) : null,
+      g.status ? h("label", { class: `pick-status${showKey ? (cur.st[gi] === g.status.ans ? " cell-ok" : " cell-bad") : ""}` },
+        g.status.label || "Status: ",
+        h("select", {
+          disabled: readOnly, "aria-label": `${g.name} status`,
+          onChange: (e) => onChange({ ...cur, st: { ...cur.st, [gi]: e.target.value } }),
+        }, h("option", { value: "" }, "— select —"),
+          g.status.opts.map((o) => h("option", { value: o, selected: o === cur.st[gi] }, o))),
+        showKey && cur.st[gi] !== g.status.ans ? h("span", { class: "tag-ok" }, ` ✔ ${g.status.ans}`) : null) : null,
+      g.items.map((it, ii) => {
+        const key = `${gi}-${ii}`;
+        const on = cur.sel.includes(key);
+        let cls = "pick-item";
+        if (showKey) cls += it.bad === on ? " cell-ok" : " cell-bad";
+        return h("label", { class: cls },
+          h("input", { type: "checkbox", checked: on, disabled: readOnly, onChange: () => toggle(key) }),
+          h("code", null, it.text),
+          showKey && it.bad ? h("span", { class: "tag-ok" }, " ✔ remove") : null);
+      }))));
+    return h("div", null, grid,
+      readOnly ? null : h("p", { class: "hint" }, pbq.pickHint || "Select every item that must be removed. Leave legitimate items unselected."));
   }
 
   // ---------------------------------------------------------------- match
@@ -169,7 +240,8 @@ window.PBQ = (() => {
   function render(pbq, ans, onChange, { readOnly = false, showKey = false, tileOrder = null } = {}) {
     const body = pbq.type === "match" ? renderMatch(pbq, ans, onChange, readOnly, tileOrder)
       : pbq.type === "order" ? renderOrder(pbq, ans, onChange, readOnly)
-        : renderTable(pbq, ans, onChange, readOnly, showKey);
+        : pbq.type === "pick" ? renderPick(pbq, ans, onChange, readOnly, showKey)
+          : renderTable(pbq, ans, onChange, readOnly, showKey);
     return h("div", null,
       h("h2", null, pbq.title),
       pbq.prompt.includes("\n\n")
@@ -177,6 +249,7 @@ window.PBQ = (() => {
           h("pre", { class: "scenario" }, pbq.prompt.split("\n\n").slice(1, -1).join("\n\n")),
           h("p", { class: "stem" }, pbq.prompt.split("\n\n").slice(-1)[0])]
         : h("p", { class: "stem" }, pbq.prompt),
+      evidence(pbq),
       body);
   }
 
@@ -187,7 +260,7 @@ window.PBQ = (() => {
         pbq.targets.map((t) => h("tr", null, h("td", null, t.text), h("td", { class: "tag-ok" }, t.answer)))));
     }
     if (pbq.type === "order") return h("ol", null, pbq.items.map((i) => h("li", null, i)));
-    return null; // table key is shown inline
+    return null; // table and pick keys are shown inline
   }
 
   return { render, renderKey, grade, isAnswered };

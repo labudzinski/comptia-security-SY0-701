@@ -1,5 +1,5 @@
 /* Builds a randomized exam form from a pool, the way the real SY0-701 varies per candidate:
- *  - 2–6 PBQs (drawn from the pool's 7)
+ *  - 2–6 PBQs, at least half of them simulations
  *  - the PBQ count drives the multiple-choice count: each PBQ takes the time of ~3 items,
  *    so MC = 90 − 3 × PBQs  →  total 78–86 items (never more than 90)
  *  - 3–6 of the MC items are multiple-response ("Choose two/three")
@@ -35,7 +35,13 @@ window.Compose = (() => {
     const mrCount = between(MR_MIN, Math.min(MR_MAX, mrPool.length));
     const need = apportion(pbqCount + mcCount);
 
-    const pbqs = shuffled(pbqPool.map((_, i) => i)).slice(0, pbqCount);
+    // Simulations (log investigation, firewall, password policy, threat hunting) dominate the
+    // real exam's PBQs, so at least half of the drawn PBQs are simulations.
+    const idx = pbqPool.map((_, i) => i);
+    const sims = shuffled(idx.filter((i) => pbqPool[i].sim));
+    const rest = shuffled(idx.filter((i) => !pbqPool[i].sim));
+    const simCount = Math.min(sims.length, between(Math.ceil(pbqCount / 2), pbqCount));
+    const pbqs = shuffled([...sims.slice(0, simCount), ...rest].slice(0, pbqCount));
     pbqs.forEach((i) => { need[pbqPool[i].d] -= 1; });
 
     // multiple-response: prefer domains that still need items
@@ -48,7 +54,7 @@ window.Compose = (() => {
       }
     }
 
-    // single-response from the book, per domain; shortages spill over to other domains
+    // Draw single-response questions by domain and fill shortages from other domains.
     const byDomain = {};
     shuffled(qPool).forEach((id) => { const d = DATA.questions[id].d; (byDomain[d] = byDomain[d] || []).push(id); });
     const target = mcCount - mrs.length;

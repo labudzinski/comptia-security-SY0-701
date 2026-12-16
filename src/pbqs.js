@@ -1,5 +1,5 @@
-/* Original performance-based questions (PBQs), 4 per exam set.
- * Each exam draws 2–6 of the 7 PBQs in its pool (see pbqs2.js for the rest).
+/* Original performance-based questions (PBQs).
+ * Pools are completed by pbqs2.js and the simulation PBQs in pbqsim.js.
  * Types:
  *  match – drag tiles onto targets (reuse: tiles may be used more than once)
  *  order – drag items into the correct sequence
@@ -29,19 +29,6 @@ window.PBQS = (() => {
       prompt: "A company is formalizing its incident response plan. Drag the phases into the correct order, from FIRST to LAST.",
       items: ["Preparation", "Detection", "Analysis", "Containment", "Eradication", "Recovery", "Lessons learned"],
       x: "SY0-701 incident response process: Preparation → Detection → Analysis → Containment → Eradication → Recovery → Lessons learned.",
-    },
-    {
-      type: "table", d: 4, obj: "4.5", title: "Firewall rule configuration",
-      prompt: "A web server (10.10.1.10) sits in the DMZ. It must be reachable by the public ONLY over encrypted web traffic. The web server must query the internal Microsoft SQL Server database (10.20.1.20). Administrators in 10.30.1.0/24 manage the web server over an encrypted command-line session. Internet hosts must never reach the database. All other traffic must be blocked. Configure the port and action for each rule.",
-      columns: ["#", "Source", "Destination", "Port", "Action"],
-      rows: [
-        ["1", "Any", "10.10.1.10", S(["21", "22", "23", "80", "443", "1433", "3389"], "443"), S(["Allow", "Deny"], "Allow")],
-        ["2", "10.10.1.10", "10.20.1.20", S(["21", "22", "23", "80", "443", "1433", "3306"], "1433"), S(["Allow", "Deny"], "Allow")],
-        ["3", "10.30.1.0/24", "10.10.1.10", S(["21", "22", "23", "80", "443", "1433", "3389"], "22"), S(["Allow", "Deny"], "Allow")],
-        ["4", "Any", "10.20.1.20", "1433", S(["Allow", "Deny"], "Deny")],
-        ["5", "Any", "Any", "Any", S(["Allow", "Deny"], "Deny")],
-      ],
-      x: "HTTPS uses TCP 443, Microsoft SQL Server uses TCP 1433, and SSH (encrypted remote shell) uses TCP 22. Direct internet access to the database is denied and the rule base ends with an implicit/explicit deny-all.",
     },
     {
       type: "match", d: 1, obj: "1.1", title: "Security control types",
@@ -136,18 +123,6 @@ window.PBQS = (() => {
       x: "The key pair is generated first; the CSR carries the public key; the CA validates and signs; finally the certificate and its chain are installed. The private key never leaves the server.",
     },
     {
-      type: "table", d: 4, obj: "4.9", title: "Log analysis",
-      prompt: "Review each log excerpt. Select the attack that is occurring and the BEST immediate response.",
-      columns: ["Log excerpt", "Attack", "Best response"],
-      rows: [
-        [{ code: "10:02:11 GET /search?q=%27%20UNION%20SELECT%20username,password%20FROM%20users-- 200" }, S(["SQL injection", "Brute force", "DNS tunneling", "Port scan", "Cross-site scripting"], "SQL injection"), S(["Deploy WAF rule and use parameterized queries", "Enforce account lockout and block source IP", "Block the domain with DNS filtering and isolate the host", "Block the source at the perimeter and tune the IPS"], "Deploy WAF rule and use parameterized queries")],
-        [{ code: "sshd: Failed password for root from 198.51.100.23 (x 2,431 in 03:00)" }, S(["SQL injection", "Brute force", "DNS tunneling", "Port scan", "Cross-site scripting"], "Brute force"), S(["Deploy WAF rule and use parameterized queries", "Enforce account lockout and block source IP", "Block the domain with DNS filtering and isolate the host", "Block the source at the perimeter and tune the IPS"], "Enforce account lockout and block source IP")],
-        [{ code: "query: aGVsbG8gd29ybGQ.x7f3q9.ex-data.net TXT (x 18,000 from 10.1.4.77 in 1h)" }, S(["SQL injection", "Brute force", "DNS tunneling", "Port scan", "Cross-site scripting"], "DNS tunneling"), S(["Deploy WAF rule and use parameterized queries", "Enforce account lockout and block source IP", "Block the domain with DNS filtering and isolate the host", "Block the source at the perimeter and tune the IPS"], "Block the domain with DNS filtering and isolate the host")],
-        [{ code: "DROP TCP 203.0.113.50:41022 -> 10.0.0.8:21,22,23,25,53,80,110,135,139,443 SYN" }, S(["SQL injection", "Brute force", "DNS tunneling", "Port scan", "Cross-site scripting"], "Port scan"), S(["Deploy WAF rule and use parameterized queries", "Enforce account lockout and block source IP", "Block the domain with DNS filtering and isolate the host", "Block the source at the perimeter and tune the IPS"], "Block the source at the perimeter and tune the IPS")],
-      ],
-      x: "UNION SELECT in a parameter = SQL injection. Thousands of failed SSH logins = brute force. Many long, encoded TXT lookups to one domain from an internal host = DNS tunneling/exfiltration (the internal host is likely compromised). Sequential SYNs to many ports = reconnaissance port scan.",
-    },
-    {
       type: "match", d: 5, obj: "5.1", title: "Data roles and responsibilities",
       prompt: "Drag the data role onto its description. Not all roles will be used.",
       reuse: false,
@@ -185,19 +160,6 @@ window.PBQS = (() => {
       prompt: "Drag the vulnerability management activities into the correct order.",
       items: ["Build an asset inventory and define the scan scope", "Run an authenticated vulnerability scan", "Analyze findings and prioritize using CVSS and exposure", "Apply the patch or a compensating control", "Rescan to validate the remediation", "Report results and document exceptions"],
       x: "Identify assets → scan → analyze/prioritize (CVSS, exposure, false positives) → remediate → validate with a rescan → report.",
-    },
-    {
-      type: "table", d: 4, obj: "4.5", title: "Firewall ACL evaluation",
-      prompt: "A firewall processes the following ACL top-down and stops at the FIRST match.\n\n1  PERMIT TCP  any            -> 10.0.0.5   eq 443\n2  DENY   TCP  203.0.113.0/24 -> any        any\n3  PERMIT TCP  any            -> 10.0.0.6   eq 25\n4  PERMIT UDP  10.0.0.0/24    -> any        eq 53\n5  DENY   IP   any            -> any\n\nFor each packet, select the action taken and the rule that matched.",
-      columns: ["Packet", "Action", "Matching rule"],
-      rows: [
-        [{ code: "TCP 203.0.113.7 → 10.0.0.5:443" }, S(["Permit", "Deny"], "Permit"), S(["1", "2", "3", "4", "5"], "1")],
-        [{ code: "TCP 203.0.113.7 → 10.0.0.6:25" }, S(["Permit", "Deny"], "Deny"), S(["1", "2", "3", "4", "5"], "2")],
-        [{ code: "TCP 198.51.100.4 → 10.0.0.6:25" }, S(["Permit", "Deny"], "Permit"), S(["1", "2", "3", "4", "5"], "3")],
-        [{ code: "UDP 10.0.0.20 → 192.0.2.53:53" }, S(["Permit", "Deny"], "Permit"), S(["1", "2", "3", "4", "5"], "4")],
-        [{ code: "TCP 198.51.100.4 → 10.0.0.5:22" }, S(["Permit", "Deny"], "Deny"), S(["1", "2", "3", "4", "5"], "5")],
-      ],
-      x: "Rule order matters: the first packet matches rule 1 before reaching the deny for 203.0.113.0/24. The second packet does not match rule 1 (different host) and is denied by rule 2. Unmatched traffic falls through to the explicit deny in rule 5.",
     },
     {
       type: "match", d: 2, obj: "2.4", title: "Malware types",

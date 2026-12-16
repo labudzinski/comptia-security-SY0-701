@@ -1,7 +1,7 @@
 /* Original multiple-response questions ("Choose two/three"), 8 per exam set pool.
  * M(domain, objective, stem, options, correctIndexes, perOptionExplanations) */
 window.MRQS = (() => {
-  const M = (d, obj, q, o, a, e) => ({ d, obj, q, o, a, e, src: "MR" });
+  const M = (d, obj, q, o, a, e) => ({ d, obj, q, o, a, e });
 
   const set1 = [
     M(1, "1.2", "A company is adopting a zero trust architecture. Which of the following belong to the CONTROL plane? (Choose two.)",

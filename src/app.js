@@ -14,6 +14,25 @@
   applyPrefs();
   const history = () => store.get(HISTORY_KEY, []);
 
+  const REPO_URL = "https://github.com/labudzinski/comptia-security-SY0-701";
+  const GITHUB_PATH = "M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z";
+
+  /** GitHub mark linking to the project repository (built with SVG DOM, no innerHTML). */
+  function githubLink() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "22");
+    svg.setAttribute("height", "22");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", GITHUB_PATH);
+    path.setAttribute("fill", "currentColor");
+    svg.appendChild(path);
+    return h("a", { class: "gh-link", href: REPO_URL, target: "_blank", rel: "noopener noreferrer", title: "Repozytorium na GitHub", "aria-label": "Repozytorium na GitHub" }, svg);
+  }
+
+
   function show(...nodes) {
     window.Exam.stop();
     document.querySelectorAll(".modal-bg").forEach((m) => m.remove());
@@ -48,7 +67,8 @@
     const nameInput = h("input", { type: "text", value: prefs.candidate, maxlength: "60", placeholder: "Imię i nazwisko (opcjonalnie)", class: "text-in",
       onInput: (e) => { prefs.candidate = e.target.value.trim(); savePrefs(); } });
     show(h("header", { class: "topbar" }, h("div", { class: "title" }, "CompTIA Security+ SY0-701 — symulator egzaminu"),
-      h("button", { class: "btn ghost", onClick: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); applyPrefs(); } }, "◐ Motyw")),
+      h("div", { class: "topbar-actions" }, githubLink(),
+        h("button", { class: "btn ghost", onClick: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); applyPrefs(); } }, "◐ Motyw"))),
     h("main", { class: "screen" },
       active ? h("section", { class: "card notice" },
         h("h2", null, "Egzamin w toku"),
@@ -58,12 +78,12 @@
           h("button", { class: "btn secondary", onClick: () => { if (confirm("Porzucić egzamin w toku? Odpowiedzi zostaną utracone.")) { window.Exam.clear(); home(); } } }, "Porzuć"))) : null,
       h("section", { class: "card" },
         h("h1", null, "Egzamin próbny CompTIA Security+ (SY0-701)"),
-        h("p", null, "Każde uruchomienie losuje nowy formularz egzaminu z wybranej puli: liczbę PBQ (2–6), a od niej liczbę pytań jednokrotnego i wielokrotnego wyboru. Każdy PBQ zajmuje miejsce 3 pytań, więc egzamin ma od 78 do 86 pozycji (maksimum to 90). Wagi domen są jak w SY0-701."),
+        h("p", null, "Każde uruchomienie losuje nowy formularz egzaminu z wybranej puli: liczbę PBQ (2–6), a od niej liczbę pytań jednokrotnego i wielokrotnego wyboru. Każdy PBQ zajmuje miejsce 3 pytań, więc egzamin ma od 78 do 86 pozycji (maksimum to 90). Co najmniej połowa PBQ to symulacje jak na egzaminie: analiza logów i wskazanie hosta źródłowego/zainfekowanych/czystych, konfiguracja reguł firewalla, polityka haseł na podstawie danych użytkowników, threat hunting z usuwaniem złośliwych procesów i plików. Wagi domen są jak w SY0-701."),
         h("dl", { class: "kv" },
           h("dt", null, "Przebieg"), h("dd", null, "Welcome → Tutorial → Candidate Agreement → egzamin → ankieta → Score Report"),
           h("dt", null, "Czas"), h("dd", null, "90 minut, nie można go zatrzymać"),
           h("dt", null, "Zaliczenie"), h("dd", null, "750 w skali 100–900"),
-          h("dt", null, "Pule"), h("dd", null, `${POOLS} rozłącznych pul (ok. 108 pytań + 7 PBQ + 8 pytań wielokrotnego wyboru w każdej)`)),
+          h("dt", null, "Pule"), h("dd", null, `${POOLS} rozłącznych pul, razem ${DATA.questions.length} pytań (ok. ${Math.round(DATA.questions.length / POOLS)} pytań + ${Math.min(...window.PBQS.map((p) => p.length))}–${Math.max(...window.PBQS.map((p) => p.length))} PBQ + 8 pytań wielokrotnego wyboru w każdej)`)),
         h("label", { class: "field" }, "Kandydat: ", nameInput),
         h("div", { class: "btn-row" },
           h("button", { class: "btn", disabled: !!active, onClick: () => welcome(window.Exam.create(drawPool(), prefs.candidate)) }, "🎲 Losuj pulę i rozpocznij"),
@@ -72,7 +92,7 @@
               h("option", { value: "" }, "—"),
               [...Array(POOLS).keys()].map((i) => h("option", { value: i }, `Pula ${i + 1}`)))))),
       historyCard(hist, best),
-      h("p", { class: "hint" }, "Pytania jednokrotnego wyboru: ExamsDigest „CompTIA Security+ SY0-701 Practice Tests”. PBQ i pytania wielokrotnego wyboru są autorskie. Materiał nie jest powiązany z CompTIA ani Pearson VUE. Postęp zapisuje się lokalnie w przeglądarce.")));
+      h("p", { class: "hint" }, "Materiał nie jest powiązany z CompTIA ani Pearson VUE. Postęp zapisuje się lokalnie w przeglądarce.")));
   }
 
   function historyCard(hist, best) {
@@ -169,7 +189,8 @@
   function results(session, filter) {
     const sc = window.Exam.score(session);
     show(h("header", { class: "topbar" }, h("div", { class: "title" }, "CompTIA Security+ (SY0-701) — Score Report"),
-      h("button", { class: "btn ghost", onClick: () => window.print() }, "🖨 Drukuj")),
+      h("div", { class: "topbar-actions" }, githubLink(),
+        h("button", { class: "btn ghost", onClick: () => window.print() }, "🖨 Drukuj"))),
     h("main", { class: "screen" },
       window.Results.scoreReport(session, sc),
       window.Results.studyPanel(session, sc),

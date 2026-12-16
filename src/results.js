@@ -50,7 +50,7 @@ window.Results = (() => {
       h("div", { class: "item-head" },
         h("strong", null, `Item ${i + 1}${multi ? " (multiple response)" : ""} `,
           chosen.length ? h("span", { class: ok ? "tag-ok" : "tag-bad" }, ok ? "✔ correct" : "✘ incorrect") : h("span", { class: "tag-bad" }, "— not answered")),
-        h("span", { class: "badge" }, `Objective ${q.obj}`, q.src !== "MR" ? ` · book ${q.src}` : "")),
+        h("span", { class: "badge" }, `Objective ${q.obj}`)),
       h("p", { class: "stem" }, q.q),
       it.perm.map((orig, pos) => h("div", { class: `opt-r ${correctSet.includes(orig) ? "correct" : chosen.includes(orig) ? "wrong" : ""}` },
         h("strong", null, L[pos], ". "), q.o[orig],
@@ -68,7 +68,7 @@ window.Results = (() => {
         h("span", { class: "badge pbq" }, `Objective ${p.obj}`)),
       h("h3", { class: "muted" }, "Your answer"),
       window.PBQ.render(p, ans, () => {}, { readOnly: true, showKey: true, tileOrder: it.init }),
-      p.type !== "table" ? [h("h3", { class: "muted" }, "Correct answer"), window.PBQ.renderKey(p)] : null,
+      !["table", "pick"].includes(p.type) ? [h("h3", { class: "muted" }, "Correct answer"), window.PBQ.renderKey(p)] : null,
       h("p", { class: "why" }, p.x));
   }
 
