@@ -9,8 +9,8 @@ window.Results = (() => {
     return h("section", { class: "report-card" },
       h("div", { class: "report-head" }, "Score Report"),
       h("table", { class: "report-kv" }, h("tbody", null,
-        [["Candidate", s.candidate || "Candidate"], ["Exam", "CompTIA Security+ (SY0-701)"], ["Practice form", `Pool ${s.poolIdx + 1}`],
-          ["Exam date", date.toLocaleDateString()], ["Passing score", "750"], ["Your score", String(sc.scaled)]]
+        [["Candidate", s.candidate || "Candidate"], ["Exam", "CompTIA Security+ (SY0-701)"],
+          ["Exam date", date.toLocaleDateString("en-US")], ["Passing score", "750"], ["Your score", String(sc.scaled)]]
           .map(([k, v]) => h("tr", null, h("th", { scope: "row" }, k), h("td", null, v))),
         h("tr", null, h("th", { scope: "row" }, "Grade"), h("td", { class: sc.pass ? "pass" : "fail" }, sc.pass ? "PASS" : "FAIL")))),
       h("p", { class: "report-note" }, "The score scale ranges from 100 to 900. ", s.timeUp ? "The exam ended because time expired." : ""),
@@ -24,19 +24,19 @@ window.Results = (() => {
   function studyPanel(s, sc) {
     const D = window.EXAM_DATA;
     return h("section", { class: "card" },
-      h("h2", null, "Analiza (poza prawdziwym egzaminem)"),
+      h("h2", null, "Analysis (not part of the real exam)"),
       h("p", { class: "muted" },
-        `Skład tego egzaminu: ${s.meta.pbq} PBQ, ${s.meta.single} pytań jednokrotnego wyboru, ${s.meta.mr} wielokrotnego wyboru — razem ${s.items.length}. `,
-        `Wynik surowy: ${sc.earned.toFixed(1)} / ${sc.total} pkt (${Math.round(sc.pct * 100)}%).`),
+        `This exam: ${s.meta.pbq} PBQs, ${s.meta.single} single-response and ${s.meta.mr} multiple-response questions — ${s.items.length} items in total. `,
+        `Raw score: ${sc.earned.toFixed(1)} / ${sc.total} points (${Math.round(sc.pct * 100)}%).`),
       h("div", { class: "table-scroll" }, h("table", { class: "report" },
-        h("thead", null, h("tr", null, ["Domena", "Pytania", "Wynik", ""].map((c) => h("th", null, c)))),
+        h("thead", null, h("tr", null, ["Domain", "Items", "Score", ""].map((c) => h("th", null, c)))),
         h("tbody", null, Object.keys(D.domains).map((d) => {
           const r = sc.domains[d] || { earned: 0, total: 0, items: 0 };
           const pct = r.total ? Math.round((100 * r.earned) / r.total) : 0;
           return h("tr", null, h("td", null, D.domains[d]), h("td", null, r.items), h("td", null, `${pct}%`),
             h("td", null, h("div", { class: "bar" }, h("span", { style: `width:${pct}%` }))));
         })))),
-      h("p", { class: "hint" }, "Skala 100–900 jest przybliżeniem liniowym (CompTIA nie publikuje przelicznika). PBQ = 3 pkt z punktacją częściową, pytania wielokrotnego wyboru są zaliczane tylko w całości."));
+      h("p", { class: "hint" }, "The 100–900 scale is a linear approximation (CompTIA does not publish its conversion). A PBQ is worth 3 points with partial credit; multiple-response questions count only when fully correct."));
   }
 
   function reviewChoice(s, i, q) {
@@ -82,9 +82,9 @@ window.Results = (() => {
     const list = s.items.map((_, i) => i).filter(keep);
     const btn = (key, label) => h("button", { class: `btn secondary${filter === key ? " active" : ""}`, onClick: () => onFilter(key) }, label);
     return h("section", { class: "card" },
-      h("h2", null, "Przegląd odpowiedzi z wyjaśnieniami"),
-      h("div", { class: "filters" }, btn("incorrect", "Błędne"), btn("flagged", "Oflagowane"), btn("unanswered", "Bez odpowiedzi"), btn("all", "Wszystkie")),
-      h("p", { class: "muted" }, `${list.length} pozycji`),
+      h("h2", null, "Answer review with explanations"),
+      h("div", { class: "filters" }, btn("incorrect", "Incorrect"), btn("flagged", "Flagged"), btn("unanswered", "Unanswered"), btn("all", "All")),
+      h("p", { class: "muted" }, `${list.length} items`),
       list.map((i) => {
         const data = window.Exam.itemData(s, i);
         return s.items[i].k === "p" ? reviewPbq(s, i, data) : reviewChoice(s, i, data);

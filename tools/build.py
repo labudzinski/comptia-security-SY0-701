@@ -47,7 +47,7 @@ OBJECTIVES = {
     "5.5": "Explain types and purposes of audits and assessments.",
     "5.6": "Given a scenario, implement security awareness practices.",
 }
-SCRIPTS = ["util.js", "pbqs.js", "pbqs2.js", "pbqsim.js", "mrqs.js", "pbq.js", "compose.js", "items.js", "exam.js", "results.js", "app.js"]
+SCRIPTS = ["util.js", "pbqs.js", "pbqs2.js", "pbqsim.js", "pbqsim2.js", "mrqs.js", "bank.js", "pbq.js", "compose.js", "items.js", "exam.js", "results.js", "practice.js", "app.js"]
 
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en">

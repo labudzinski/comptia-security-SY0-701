@@ -4,22 +4,25 @@
  * (Review All / Review Incomplete / Review Flagged / End Review). */
 window.Exam = (() => {
   const { h, store, fmtTime } = window.U;
-  const KEY = "secplus701.session.v2";
-  const DURATION_MS = 90 * 60 * 1000;
+  const KEY = "secplus701.session.v3";
+  const BASE_MINUTES = 90;
+  const ESL_EXTRA_MINUTES = 30; // CompTIA ESL accommodation for non-native English speakers
+  /** Exam length in minutes for a session (sessions created before the flag existed: 90). */
+  const minutesFor = (s) => BASE_MINUTES + (s && s.esl ? ESL_EXTRA_MINUTES : 0);
   const PBQ_WEIGHT = 3;
 
   // ------------------------------------------------------------------ model
-  function create(poolIdx, candidate) {
-    const { items, meta } = window.Compose.form(poolIdx);
+  function create(candidate, esl = false) {
+    const { items, meta } = window.Compose.form();
     return {
-      v: 2, poolIdx, candidate, items, meta, answers: {}, flags: {}, strikes: {},
+      v: 3, hid: Date.now(), candidate, esl: !!esl, items, meta, answers: {}, flags: {}, strikes: {},
       cur: 0, view: "item", filter: null, seenReview: false, startedAt: null, endAt: null,
     };
   }
 
   const load = () => {
     const s = store.get(KEY, null);
-    return s && s.v === 2 ? s : null;
+    return s && s.v === 3 ? s : null;
   };
   const save = (s) => store.set(KEY, s);
   const clear = () => store.del(KEY);
@@ -27,9 +30,12 @@ window.Exam = (() => {
   function itemData(s, i) {
     const it = s.items[i];
     if (it.k === "q") return window.EXAM_DATA.questions[it.id];
-    if (it.k === "m") return window.MRQS[s.poolIdx][it.m];
-    return window.PBQS[s.poolIdx][it.p];
+    if (it.k === "m") return window.Bank.mr(it.m);
+    return window.Bank.pbq(it.p);
   }
+
+  /** True when every item of a stored session still exists in the bank (reports of old attempts). */
+  const isIntact = (s) => s.items.every((_, i) => !!itemData(s, i));
 
   function isAnswered(s, i) {
     const it = s.items[i];
@@ -78,7 +84,7 @@ window.Exam = (() => {
     ctx = { root, s, onFinish, where: null };
     if (!s.startedAt) {
       s.startedAt = Date.now();
-      s.endAt = s.startedAt + DURATION_MS;
+      s.endAt = s.startedAt + minutesFor(s) * 60 * 1000;
     }
     save(s);
     clearInterval(timer);
@@ -268,5 +274,5 @@ window.Exam = (() => {
     if (next) next.scrollTop = y;
   }
 
-  return { create, load, save, clear, start, stop, score, itemData, isAnswered, credit, PBQ_WEIGHT };
+  return { minutesFor, ESL_EXTRA_MINUTES, create, load, save, clear, start, stop, score, itemData, isAnswered, isIntact, credit, PBQ_WEIGHT };
 })();

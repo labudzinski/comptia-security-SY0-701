@@ -1,18 +1,51 @@
 /* App shell. Exam-day sequence as delivered for CompTIA exams:
- * Welcome → Tutorial → CompTIA Candidate Agreement → Exam (90 min) → Survey → Score Report. */
+ * Welcome → Tutorial → CompTIA Candidate Agreement → Exam (90 min, 120 with ESL accommodation) → Survey → Score Report. */
 (() => {
-  const { h, store, randInt } = window.U;
+  const { h, store } = window.U;
   const DATA = window.EXAM_DATA;
   const root = document.getElementById("app");
-  const HISTORY_KEY = "secplus701.history.v2";
+  const HISTORY_KEY = "secplus701.history.v3";
+  const OLD_HISTORY_KEY = "secplus701.history.v2";
   const PREFS_KEY = "secplus701.prefs";
-  const POOLS = DATA.pools.length;
 
-  const prefs = store.get(PREFS_KEY, { theme: "light", candidate: "" });
+  const prefs = { theme: "light", candidate: "", esl: false, ...store.get(PREFS_KEY, {}) };
   const savePrefs = () => store.set(PREFS_KEY, prefs);
   const applyPrefs = () => { document.documentElement.dataset.theme = prefs.theme; };
   applyPrefs();
-  const history = () => store.get(HISTORY_KEY, []);
+  // ------------------------------------------------------------------ attempt history
+  // Every exam start is recorded (no limit). Entry: {hid, date, status, meta, scaled?, session?}
+  // status: "started" | "abandoned" | "done". Full sessions are kept for the report; if the
+  // browser storage fills up, the oldest full sessions are dropped first (scores are kept).
+  const history = () => {
+    const cur = store.get(HISTORY_KEY, null);
+    if (cur) return cur;
+    const old = store.get(OLD_HISTORY_KEY, []); // pre-v3 results: keep scores, reports are incompatible
+    return old.map((r) => ({ hid: r.date, date: r.date, status: "done", meta: r.meta, scaled: r.scaled, session: null }));
+  };
+
+  function saveHistory(list) {
+    let next = list;
+    while (!store.set(HISTORY_KEY, next)) {
+      const idx = next.findIndex((r) => r.session);
+      if (idx < 0) return false;
+      next = next.map((r, i) => (i === idx ? { ...r, session: null } : r));
+    }
+    return true;
+  }
+
+  const updateAttempt = (hid, patch) => saveHistory(history().map((r) => (r.hid === hid ? { ...r, ...patch } : r)));
+
+  function startNewExam() {
+    const session = window.Exam.create(prefs.candidate, prefs.esl);
+    saveHistory([...history(), { hid: session.hid, date: session.hid, status: "started", meta: session.meta }]);
+    welcome(session);
+  }
+
+  function abandonExam(session) {
+    if (session) updateAttempt(session.hid, { status: "abandoned" });
+    window.Exam.clear();
+    home();
+  }
 
   const REPO_URL = "https://github.com/labudzinski/comptia-security-SY0-701";
   const GITHUB_PATH = "M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z";
@@ -51,65 +84,72 @@
       h("nav", { class: "vue-footer" }, h("div", { class: "nav-left" }), h("div", { class: "nav-right" }, footerButtons)));
   }
 
-  /** Draw a pool the candidate has not used yet; fall back to any pool. */
-  function drawPool() {
-    const used = new Set(history().map((r) => r.poolIdx));
-    const fresh = [...Array(POOLS).keys()].filter((i) => !used.has(i));
-    const pool = fresh.length ? fresh : [...Array(POOLS).keys()];
-    return pool[randInt(pool.length)];
-  }
-
   // ------------------------------------------------------------------ home
   function home() {
     const active = window.Exam.load();
     const hist = history();
-    const best = (i) => hist.filter((r) => r.poolIdx === i).reduce((m, r) => Math.max(m, r.scaled), 0);
-    const nameInput = h("input", { type: "text", value: prefs.candidate, maxlength: "60", placeholder: "Imię i nazwisko (opcjonalnie)", class: "text-in",
+    const nameInput = h("input", { type: "text", value: prefs.candidate, maxlength: "60", placeholder: "Full name (optional)", class: "text-in",
       onInput: (e) => { prefs.candidate = e.target.value.trim(); savePrefs(); } });
-    show(h("header", { class: "topbar" }, h("div", { class: "title" }, "CompTIA Security+ SY0-701 — symulator egzaminu"),
+    show(h("header", { class: "topbar" }, h("div", { class: "title" }, "CompTIA Security+ SY0-701 — exam simulator"),
       h("div", { class: "topbar-actions" }, githubLink(),
-        h("button", { class: "btn ghost", onClick: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); applyPrefs(); } }, "◐ Motyw"))),
+        h("button", { class: "btn ghost", onClick: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); applyPrefs(); } }, "◐ Theme"))),
     h("main", { class: "screen" },
       active ? h("section", { class: "card notice" },
-        h("h2", null, "Egzamin w toku"),
-        h("p", null, `Pula ${active.poolIdx + 1}. Czas płynie dalej, tak jak na prawdziwym egzaminie — nie można go wstrzymać.`),
+        h("h2", null, "Exam in progress"),
+        h("p", null, "The clock keeps running, as on the real exam — it cannot be paused."),
         h("div", { class: "btn-row" },
-          h("button", { class: "btn", onClick: () => (active.startedAt ? runExam(active) : welcome(active)) }, "Wznów egzamin"),
-          h("button", { class: "btn secondary", onClick: () => { if (confirm("Porzucić egzamin w toku? Odpowiedzi zostaną utracone.")) { window.Exam.clear(); home(); } } }, "Porzuć"))) : null,
+          h("button", { class: "btn", onClick: () => (active.startedAt ? runExam(active) : welcome(active)) }, "Resume exam"),
+          h("button", { class: "btn secondary", onClick: () => { if (confirm("Abandon the exam in progress? Your answers will be lost.")) abandonExam(active); } }, "Abandon"))) : null,
       h("section", { class: "card" },
-        h("h1", null, "Egzamin próbny CompTIA Security+ (SY0-701)"),
+        h("h1", null, "CompTIA Security+ (SY0-701) practice exam"),
         h("dl", { class: "kv" },
-          h("dt", null, "Kod egzaminu"), h("dd", null, "SY0-701"),
-          h("dt", null, "Liczba pytań"), h("dd", null, "maksymalnie 90"),
-          h("dt", null, "Rodzaje pytań"), h("dd", null, "jednokrotnego i wielokrotnego wyboru oraz performance-based (PBQ)"),
-          h("dt", null, "Czas"), h("dd", null, "90 minut"),
-          h("dt", null, "Próg zaliczenia"), h("dd", null, "750 (w skali 100–900)")),
-        h("label", { class: "field" }, "Kandydat: ", nameInput),
+          h("dt", null, "Exam code"), h("dd", null, "SY0-701"),
+          h("dt", null, "Number of questions"), h("dd", null, "Maximum of 90"),
+          h("dt", null, "Types of questions"), h("dd", null, "Multiple-choice and performance-based"),
+          h("dt", null, "Length of test"), h("dd", null, prefs.esl ? "120 minutes (90 + 30 ESL accommodation)" : "90 minutes"),
+          h("dt", null, "Passing score"), h("dd", null, "750 (on a scale of 100–900)")),
+        h("label", { class: "field" }, "Candidate: ", nameInput),
+        h("label", { class: "field check" },
+          h("input", { type: "checkbox", checked: prefs.esl, disabled: !!active,
+            onChange: (e) => { prefs.esl = e.target.checked; savePrefs(); home(); } }),
+          " English is not my primary language (ESL accommodation: +30 minutes)"),
         h("div", { class: "btn-row" },
-          h("button", { class: "btn", disabled: !!active, onClick: () => welcome(window.Exam.create(drawPool(), prefs.candidate)) }, "🎲 Losuj pulę i rozpocznij"),
-          h("label", { class: "muted", style: "align-self:center" }, "lub pula: ",
-            h("select", { disabled: !!active, onChange: (e) => { if (e.target.value !== "") welcome(window.Exam.create(Number(e.target.value), prefs.candidate)); } },
-              h("option", { value: "" }, "—"),
-              [...Array(POOLS).keys()].map((i) => h("option", { value: i }, `Pula ${i + 1}`)))))),
-      historyCard(hist, best),
-      h("p", { class: "hint" }, "Materiał nie jest powiązany z CompTIA ani Pearson VUE. Postęp zapisuje się lokalnie w przeglądarce.")));
+          h("button", { class: "btn", disabled: !!active, onClick: startNewExam }, "Start exam"),
+          h("button", { class: "btn secondary", onClick: () => window.Practice.start({ show, frame, home }) }, "Only PBQ"))),
+      historyCard(hist, active),
+      h("p", { class: "hint" }, "Not affiliated with CompTIA or Pearson VUE. Progress is stored locally in your browser.")));
   }
 
-  function historyCard(hist, best) {
+  const STATUS = { started: "In progress", abandoned: "Abandoned", done: "Completed" };
+
+  function historyCard(hist, active) {
+    const done = hist.filter((r) => r.status === "done");
+    const passed = done.filter((r) => r.scaled >= 750).length;
+    const best = done.reduce((m, r) => Math.max(m, r.scaled), 0);
+    const last5 = done.slice(-5);
+    const avg5 = last5.length ? Math.round(last5.reduce((a, r) => a + r.scaled, 0) / last5.length) : 0;
+    const statusOf = (r) => (r.status === "started" && (!active || active.hid !== r.hid) ? "abandoned" : r.status);
+    const stat = (label, value) => h("span", { class: "set-pill" }, `${label}: `, h("strong", null, value));
     return h("section", { class: "card" },
-      h("h2", null, "Twoje wyniki"),
-      h("div", null, [...Array(POOLS).keys()].map((i) => h("span", { class: "set-pill" },
-        `Pula ${i + 1}: `, best(i) ? h("strong", { class: best(i) >= 750 ? "tag-ok" : "tag-bad" }, best(i)) : h("span", { class: "muted" }, "—")))),
-      hist.length ? h("div", { class: "table-scroll", style: "margin-top:12px" }, h("table", { class: "report" },
-        h("thead", null, h("tr", null, ["Data", "Pula", "Skład", "Wynik", "", ""].map((c) => h("th", null, c)))),
-        h("tbody", null, hist.slice().reverse().map((r) => h("tr", null,
-          h("td", null, new Date(r.date).toLocaleString()),
-          h("td", null, r.poolIdx + 1),
-          h("td", null, r.meta ? `${r.meta.pbq} PBQ / ${r.meta.single + r.meta.mr} MC` : ""),
-          h("td", null, r.scaled),
-          h("td", { class: r.scaled >= 750 ? "tag-ok" : "tag-bad" }, r.scaled >= 750 ? "PASS" : "FAIL"),
-          h("td", null, r.session ? h("button", { class: "btn secondary", onClick: () => results(r.session, null) }, "Raport") : null)))))) : h("p", { class: "muted" }, "Brak podejść."),
-      hist.length ? h("div", { class: "btn-row" }, h("button", { class: "btn secondary", onClick: () => { if (confirm("Usunąć całą historię wyników?")) { store.del(HISTORY_KEY); home(); } } }, "Wyczyść historię")) : null);
+      h("h2", null, "Your results"),
+      h("div", null,
+        stat("Attempts", hist.length), stat("Completed", done.length), stat("Passed", `${passed}/${done.length}`),
+        stat("Best score", best || "—"), stat("Average of last 5", avg5 || "—")),
+      hist.length ? h("div", { class: "table-scroll history", style: "margin-top:12px" }, h("table", { class: "report" },
+        h("thead", null, h("tr", null, ["#", "Started", "Composition", "Status", "Score", ""].map((c) => h("th", null, c)))),
+        h("tbody", null, hist.map((r, i) => [r, i]).reverse().map(([r, i]) => {
+          const st = statusOf(r);
+          return h("tr", null,
+            h("td", null, i + 1),
+            h("td", null, new Date(r.date).toLocaleString("en-US")),
+            h("td", null, r.meta ? `${r.meta.pbq} PBQ / ${r.meta.single + r.meta.mr} MC` : ""),
+            h("td", null, STATUS[st]),
+            h("td", { class: st === "done" ? (r.scaled >= 750 ? "tag-ok" : "tag-bad") : "muted" },
+              st === "done" ? `${r.scaled} ${r.scaled >= 750 ? "PASS" : "FAIL"}` : "—"),
+            h("td", null, r.session && window.Exam.isIntact(r.session)
+              ? h("button", { class: "btn secondary", onClick: () => results(r.session, null) }, "Report") : null));
+        })))) : h("p", { class: "muted" }, "No attempts yet."),
+      hist.length ? h("div", { class: "btn-row" }, h("button", { class: "btn secondary", onClick: () => { if (confirm("Delete the whole results history?")) { store.del(HISTORY_KEY); store.del(OLD_HISTORY_KEY); home(); } } }, "Clear history")) : null);
   }
 
   // ------------------------------------------------------------------ pre-exam
@@ -119,10 +159,10 @@
       h("h1", null, `Welcome, ${session.candidate || "Candidate"}`),
       h("p", null, "You are about to take the CompTIA Security+ (SY0-701) practice examination."),
       h("table", { class: "report-kv" }, h("tbody", null,
-        [["Exam", "CompTIA Security+ (SY0-701)"], ["Number of items", "Maximum of 90"], ["Time allowed", "90 minutes"], ["Passing score", "750 (on a scale of 100–900)"]]
+        [["Exam", "CompTIA Security+ (SY0-701)"], ["Number of items", "Maximum of 90"], ["Time allowed", `${window.Exam.minutesFor(session)} minutes${session.esl ? " (includes 30-minute ESL accommodation)" : ""}`], ["Passing score", "750 (on a scale of 100–900)"]]
           .map(([k, v]) => h("tr", null, h("th", { scope: "row" }, k), h("td", null, v))))),
       h("p", null, "Click Next to begin the tutorial.")),
-    [h("button", { class: "vbtn", onClick: () => { window.Exam.clear(); home(); } }, "Exit"),
+    [h("button", { class: "vbtn", onClick: () => abandonExam(session) }, "Exit"),
       h("button", { class: "vbtn primary", onClick: () => tutorial(session, 0) }, "Next ▶")]));
   }
 
@@ -146,7 +186,7 @@
   function agreement(session) {
     const no = () => window.Items.modal("Candidate Agreement",
       "You have selected NO. If you do not accept the terms of the Candidate Agreement, the exam will end and you will not be able to take it. Do you want to end the exam?",
-      [{ label: "Yes, end", primary: true, onClick: () => { window.Exam.clear(); home(); } }, { label: "Return" }]);
+      [{ label: "Yes, end", primary: true, onClick: () => abandonExam(session) }, { label: "Return" }]);
     show(frame("CompTIA Candidate Agreement", h("div", { class: "doc" },
       h("h1", null, "Candidate Agreement (practice summary)"),
       h("p", null, "Before the exam begins you must accept the Candidate Agreement. On the real exam the full CompTIA Candidate Agreement is shown here. Its key points:"),
@@ -155,7 +195,7 @@
         h("li", null, "You will not use unauthorized materials, devices or assistance during the exam."),
         h("li", null, "Violations may result in invalidation of results, revocation of certifications and a ban from future exams.")),
       h("p", null, h("strong", null, "Do you accept the terms of the agreement?")),
-      h("p", { class: "muted" }, "Selecting Yes starts the exam and the 90-minute clock.")),
+      h("p", { class: "muted" }, `Selecting Yes starts the exam and the ${window.Exam.minutesFor(session)}-minute clock.`)),
     [h("button", { class: "vbtn", onClick: no }, "No"),
       h("button", { class: "vbtn primary", onClick: () => runExam(session) }, "Yes")]));
   }
@@ -165,11 +205,8 @@
     show();
     window.Exam.start(root, session, (done) => {
       const sc = window.Exam.score(done);
-      const entry = { date: Date.now(), poolIdx: done.poolIdx, scaled: sc.scaled, meta: done.meta, session: done };
-      const all = [...history(), entry];
-      // keep full sessions only for the 10 latest attempts (localStorage budget)
-      const trimmed = all.map((r, i) => (i < all.length - 10 ? { ...r, session: null } : r));
-      if (!store.set(HISTORY_KEY, trimmed)) store.set(HISTORY_KEY, trimmed.map((r) => ({ ...r, session: null })));
+      if (!history().some((r) => r.hid === done.hid)) saveHistory([...history(), { hid: done.hid, date: done.hid, meta: done.meta }]);
+      updateAttempt(done.hid, { status: "done", scaled: sc.scaled, finishedAt: Date.now(), session: done });
       survey(done);
     });
   }
@@ -195,8 +232,8 @@
       window.Results.scoreReport(session, sc),
       window.Results.studyPanel(session, sc),
       h("div", { class: "btn-row", style: "margin-bottom:18px" },
-        h("button", { class: "btn", onClick: () => results(session, filter ? null : "incorrect") }, filter ? "Ukryj przegląd" : "Przegląd odpowiedzi z wyjaśnieniami"),
-        h("button", { class: "btn secondary", onClick: home }, "Strona główna")),
+        h("button", { class: "btn", onClick: () => results(session, filter ? null : "incorrect") }, filter ? "Hide review" : "Review answers with explanations"),
+        h("button", { class: "btn secondary", onClick: home }, "Home")),
       filter ? window.Results.answerReview(session, filter, (f) => results(session, f)) : null));
   }
 
@@ -205,6 +242,6 @@
     home();
   } catch (err) {
     console.error(err);
-    root.replaceChildren(h("main", { class: "screen" }, h("div", { class: "card notice" }, "Nie udało się uruchomić egzaminu: ", err.message)));
+    root.replaceChildren(h("main", { class: "screen" }, h("div", { class: "card notice" }, "The exam could not be started: ", err.message)));
   }
 })();

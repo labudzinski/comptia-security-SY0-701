@@ -162,7 +162,7 @@ td.cell-bad { background: var(--bad-bg); }
 .pick-status select { padding: 5px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
 .pick-item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; border-radius: 4px; cursor: pointer; font-size: .88rem; }
 .pick-item input { margin-top: 3px; }
-.pick-item code { word-break: break-all; }
+.pick-item code { overflow-wrap: anywhere; }
 pre.scenario, code.log { background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; display: block; white-space: pre-wrap; word-break: break-word; font-size: .88rem; }
 
 /* ---------- review grid ---------- */
@@ -264,3 +264,8 @@ pre.scenario, code.log { background: var(--code-bg); border: 1px solid var(--lin
 .topbar-actions { display: flex; gap: 10px; align-items: center; }
 .gh-link { color: #fff; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.6); border-radius: 4px; }
 .gh-link:hover { background: rgba(255,255,255,.12); }
+
+.history { max-height: 460px; overflow-y: auto; }
+.history thead th { position: sticky; top: 0; }
+.elapsed.over { color: var(--bad, #c92a2a); }
+.field.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
